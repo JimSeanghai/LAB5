@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cambodia Location Selector</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+
+<body class="min-h-screen bg-gray-100 flex items-center justify-center p-4">
+
+  <div class="w-full max-w-md bg-white rounded-2xl shadow-xl border p-8">
+    <h2 class="text-2xl font-bold text-indigo-700 mb-2">Location Selector</h2>
+    <p class="text-gray-500 text-sm mb-6">Select your address hierarchy</p>
+
+    <form id="form" class="space-y-5">
+      <div>
+        <label class="block text-xs font-bold uppercase text-gray-500 mb-1">Province</label>
+        <select id="province" class="w-full p-3 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none transition-all">
+          <option value="">Select Province</option>
+        </select>
+      </div>
+
+      <div>
+        <label class="block text-xs font-bold uppercase text-gray-500 mb-1">District</label>
+        <select id="district" disabled class="w-full p-3 border rounded-lg bg-gray-100 transition-all">
+          <option value="">Select District</option>
+        </select>
+      </div>
+
+      <div>
+        <label class="block text-xs font-bold uppercase text-gray-500 mb-1">Commune</label>
+        <select id="commune" disabled class="w-full p-3 border rounded-lg bg-gray-100 transition-all">
+          <option value="">Select Commune</option>
+        </select>
+      </div>
+
+      <div>
+        <label class="block text-xs font-bold uppercase text-gray-500 mb-1">Village</label>
+        <select id="village" disabled class="w-full p-3 border rounded-lg bg-gray-100 transition-all">
+          <option value="">Select Village</option>
+        </select>
+      </div>
+
+      <div class="flex justify-end gap-3 pt-6">
+        <button type="reset" class="bg-gray-200 text-gray-700 px-6 py-2 rounded-lg font-medium hover:bg-gray-300">
+          Reset
+        </button>
+        <button type="submit" class="bg-indigo-600 text-white px-6 py-2 rounded-lg font-medium hover:bg-indigo-700 shadow-md">
+          Submit
+        </button>
+      </div>
+    </form>
+  </div>
+
+<script>
+  const API_BASE = "https://corsproxy.io/?https://cambo-gazetteer.manethpak.dev/api/v1";
+
+  const selects = {
+    province: document.getElementById("province"),
+    district: document.getElementById("district"),
+    commune: document.getElementById("commune"),
+    village: document.getElementById("village")
+  };
+
+  const form = document.getElementById("form");
+
+  function resetFields(keys) {
+    keys.forEach(k => {
+      const el = selects[k];
+      const label = k.charAt(0).toUpperCase() + k.slice(1);
+      el.innerHTML = `<option value="">Select ${label}</option>`;
+      el.disabled = true;
+      el.classList.add("bg-gray-100");
+    });
+  }
+
+  async function loadOptions(target, endpoint, queryKey = "", queryValue = "") {
+    target.innerHTML = '<option value="">Loading...</option>';
+    target.disabled = true;
+    target.classList.add("bg-gray-100");
+
+    try {
+      const url = queryKey ? `${API_BASE}/${endpoint}?${queryKey}=${queryValue}` : `${API_BASE}/${endpoint}`;
+      console.log("Fetching URL:", url);
+
+      const res = await fetch(url);
+      const data = await res.json();
+      console.log("Response:", data);
+
+      const list = data.data || [];
+      const label = endpoint.replace('s','').charAt(0).toUpperCase() + endpoint.replace('s','').slice(1);
+
+      target.innerHTML = `<option value="">Select ${label}</option>`;
+      list.forEach(item => {
+        const option = new Option(item.name_en, item.id); // use .id for next query
+        target.add(option);
+      });
+
+      if(list.length > 0){
+        target.disabled = false;
+        target.classList.remove("bg-gray-100");
+      }
+    } catch (err) {
+      console.error(err);
+      target.innerHTML = `<option value="">Error loading ${endpoint}</option>`;
+    }
+  }
+
+
+  loadOptions(selects.province, "provinces");
+
+  selects.province.addEventListener("change", function() {
+    resetFields(['district','commune','village']);
+    if(this.value){
+      loadOptions(selects.district, "districts", "province", this.value);
+    }
+  });
+
+  selects.district.addEventListener("change", function() {
+    resetFields(['commune','village']);
+    if(this.value){
+      loadOptions(selects.commune, "communes", "district", this.value);
+    }
+  });
+
+
+  selects.commune.addEventListener("change", function() {
+    resetFields(['village']);
+    if(this.value){
+      loadOptions(selects.village, "villages", "commune", this.value);
+    }
+  });
+
+
+  form.addEventListener("submit", function(e){
+    e.preventDefault();
+    if(!selects.village.value){
+      return alert("Please complete all selections!");
+    }
+    const getTxt = id => selects[id].options[selects[id].selectedIndex].text;
+    alert(`Location Selected:\n${getTxt('province')} > ${getTxt('district')} > ${getTxt('commune')} > ${getTxt('village')}`);
+  });
+
+  form.addEventListener("reset", function(){
+    setTimeout(() => resetFields(['district','commune','village']), 10);
+  });
+</script>
+
+
+</body>
+</html>
